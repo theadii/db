@@ -1,0 +1,615 @@
+
+CREATE TABLE Students (
+    StudID INT PRIMARY KEY,
+    Name VARCHAR(50) NOT NULL,
+    Branch VARCHAR(10) NOT NULL,
+    CGPA DECIMAL(3,1) CHECK (CGPA BETWEEN 0 AND 10),
+    Year INT,
+    UNIQUE(Name)
+);
+
+CREATE VIEW HighCGPA AS SELECT Name, Branch, CGPA FROM Students WHERE CGPA > 8.5;
+CREATE INDEX idx_branch_cgpa ON Students(Branch, CGPA);
+
+CREATE SEQUENCE StudSeq START WITH 1 INCREMENT BY 1;
+CREATE SYNONYM Stu FOR Students;
+
+INSERT INTO Students VALUES (StudSeq.NEXTVAL, 'Ashu', 'CE', 9.1, 3);
+INSERT INTO Students VALUES (StudSeq.NEXTVAL, 'Pranavi', 'IT', 8.7, 2);
+INSERT INTO Students VALUES (StudSeq.NEXTVAL, 'Abhay', 'CE', 7.9, 3);
+INSERT INTO Students VALUES (StudSeq.NEXTVAL, 'Navneet', 'ENTC', 9.3, 4);
+
+SELECT * FROM Students;
+SELECT Name, CGPA FROM Students WHERE CGPA > 8.5;
+SELECT Branch, AVG(CGPA) AS AvgCGPA FROM Students GROUP BY Branch;
+UPDATE Students SET CGPA = 8.3 WHERE Name='Abhay';
+DELETE FROM Students WHERE Name='Navneet';
+SELECT * FROM HighCGPA;
+SELECT * FROM Students WHERE Branch IN ('CE','IT');
+SELECT * FROM Students ORDER BY CGPA DESC;
+SELECT * FROM Students WHERE Year BETWEEN 2 AND 4;
+SELECT COUNT(*) AS TotalStudents FROM Students;
+
+
+
+
+3	SQL Queries - all types of Join, Sub-Query and View: Write at least 10 SQL queries for suitable database application using SQL DML statements.
+
+CREATE TABLE Students(
+    StudID INT PRIMARY KEY,
+    Name VARCHAR(50),
+    Dept VARCHAR(20)
+);
+
+CREATE TABLE Courses(
+    CourseID INT PRIMARY KEY,
+    CourseName VARCHAR(50)
+);
+
+CREATE TABLE Enrollment(
+    StudID INT,
+    CourseID INT,
+    Grade VARCHAR(2),
+    PRIMARY KEY(StudID, CourseID),
+    FOREIGN KEY(StudID) REFERENCES Students(StudID),
+    FOREIGN KEY(CourseID) REFERENCES Courses(CourseID)
+);
+
+
+Subqueeries
+1) Find students who have CGPA > average CGPA (subquery)
+SELECT Name, CGPA
+FROM Students
+WHERE CGPA > (SELECT AVG(CGPA) FROM Students);
+2) Find students enrolled in a specific course (subquery in WHERE IN)
+SELECT Name
+FROM Students
+WHERE StudID IN (SELECT StudID FROM Enrollment WHERE CourseID=101);
+3) Course wise total enrollments (subquery in SELECT)
+SELECT CourseID,
+       (SELECT COUNT(*) FROM Enrollment e WHERE e.CourseID = c.CourseID) AS total_enrolled
+FROM Courses c;
+4) Students with highest CGPA (subquery comparison)
+SELECT *
+FROM Students
+WHERE CGPA = (SELECT MAX(CGPA) FROM Students);
+5) Students not enrolled in any course (subquery with NOT IN)
+SELECT *
+FROM Students
+WHERE StudID NOT IN (SELECT StudID FROM Enrollment);
+
+1) INNER JOIN
+students with their courses
+SELECT s.Name, c.CourseName
+FROM Students s
+INNER JOIN Enrollment e ON s.StudID = e.StudID
+INNER JOIN Courses c ON e.CourseID = c.CourseID;
+2) LEFT JOIN
+all students and show course if enrolled
+SELECT s.Name, c.CourseName
+FROM Students s
+LEFT JOIN Enrollment e ON s.StudID = e.StudID
+LEFT JOIN Courses c ON e.CourseID = c.CourseID;
+3) RIGHT JOIN
+all courses even if no student enrolled
+SELECT s.Name, c.CourseName
+FROM Students s
+RIGHT JOIN Enrollment e ON s.StudID = e.StudID
+RIGHT JOIN Courses c ON e.CourseID = c.CourseID;
+4) SELF JOIN
+find students with same CGPA
+SELECT a.Name AS Student1, b.Name AS Student2, a.CGPA
+FROM Students a
+JOIN Students b ON a.CGPA = b.CGPA AND a.StudID <> b.StudID;
+5) FULL OUTER JOIN
+MySQL doesn’t support directly → use UNION
+SELECT s.Name, c.CourseName
+FROM Students s
+LEFT JOIN Enrollment e ON s.StudID = e.StudID
+LEFT JOIN Courses c ON e.CourseID = c.CourseID
+UNION
+SELECT s.Name, c.CourseName
+FROM Students s
+RIGHT JOIN Enrollment e ON s.StudID = e.StudID
+RIGHT JOIN Courses c ON e.CourseID = c.CourseID;
+
+
+4	Unnamed PL/SQL code block: 
+Use of Control structure and Exception handling is mandatory. 
+Consider Tables:  	
+1. Borrower(Roll_no, Name, DateofIssue, NameofBook, Status)  
+2. Fine(Roll_no,Date,Amt)   
+Accept Roll_no and NameofBook from user.    Check the number of days (from date of issue).  If days are between 15 to 30 then fine amount will be Rs 5per day.  If no. of days>30, per day fine will be Rs 50 per day and for days less than 30, Rs. 5 per day.    After submitting the book, status will change from I to R.  If condition of fine is true, then details will be stored into fine table.  Also handles the exception by named exception handler or user define exception handler. OR 
+Write a PL/SQL code block to calculate the area of a circle for a value of radius varying from 5 to 9. Store the radius and the corresponding values of calculated area in an empty table named areas, consisting of two columns, radius and area.
+
+1st part
+
+CREATE DATABASE assgn4;
+USE assgn4;
+
+CREATE TABLE borrower(
+  roll INT PRIMARY KEY,
+  name VARCHAR(20),
+  DateofIssue DATE,
+  NameofBook VARCHAR(50),
+  Status CHAR(1)
+);
+
+CREATE TABLE fine(
+  roll INT,
+  dt DATE,
+  amount INT
+);
+
+DELIMITER $$
+
+CREATE PROCEDURE ReturnBook(p_roll INT, p_book VARCHAR(50))
+BEGIN
+    DECLARE issue_date DATE;
+    DECLARE days INT;
+    DECLARE fine_amt INT DEFAULT 0;
+    DECLARE book_not_found CONDITION FOR SQLSTATE '45000';
+
+    SELECT DateofIssue INTO issue_date  FROM borrower WHERE roll = p_roll AND NameofBook = p_book AND Status='I';
+
+    IF issue_date IS NULL THEN
+        SIGNAL book_not_found SET MESSAGE_TEXT = 'Invalid Roll or Book Already Returned';
+    END IF;
+
+    SET days = DATEDIFF(CURDATE(), issue_date);
+
+    IF days BETWEEN 15 AND 30 THEN
+        SET fine_amt = days * 5;
+    ELSEIF days > 30 THEN
+        SET fine_amt = days * 50;
+    END IF;
+
+    UPDATE borrower SET Status='R'
+    WHERE roll=p_roll AND NameofBook=p_book;
+
+    IF fine_amt > 0 THEN
+        INSERT INTO fine VALUES(p_roll, CURDATE(), fine_amt);
+    END IF;alte
+
+    SELECT 'Returned OK' AS msg, days AS DaysHeld, fine_amt AS Fine;
+END$$
+
+DELIMITER ;
+
+
+
+2nd part
+
+
+DROP TABLE IF EXISTS areas;
+CREATE TABLE areas(radius INT, area DECIMAL(10,2));
+
+DELIMITER $$
+
+CREATE PROCEDURE FillAreas()
+BEGIN
+  DECLARE r INT DEFAULT 5;
+  WHILE r<=9 DO
+    INSERT INTO areas VALUES(r, 3.14*r*r);
+    SET r=r+1;
+  END WHILE;
+END$$
+
+DELIMITER ;
+
+CALL FillAreas();
+SELECT * FROM areas;
+
+
+5	Named PL/SQL Block: PL/SQL Stored Procedure and Stored Function. 
+Write a Stored Procedure namely proc_Grade for the categorization of student. If marks scored by students in examination is <=1500 and marks>=990 then student will be placed in distinction category if marks scored are between 989 and 900 category is first class, if marks 899 and 825 category is Higher Second Class.  Write a PL/SQL block to use procedure created with above requirement.   Stud_Marks(name, total_marks) Result(Roll,Name, Class)
+
+CREATE TABLE Stud_Marks(
+    Roll INT PRIMARY KEY,
+    Name VARCHAR(30),
+    total_marks INT
+);
+
+CREATE TABLE Result(
+    Roll INT,
+    Name VARCHAR(30),
+    Class VARCHAR(30)
+);
+
+DELIMITER $$
+
+CREATE PROCEDURE proc_Grade(p_roll INT)
+BEGIN
+    DECLARE nm VARCHAR(30);
+    DECLARE m INT;
+    DECLARE category VARCHAR(30);
+
+    SELECT Name, total_marks INTO nm, m
+    FROM Stud_Marks WHERE Roll=p_roll;
+
+    IF m BETWEEN 990 AND 1500 THEN
+        SET category='Distinction';
+    ELSEIF m BETWEEN 900 AND 989 THEN
+        SET category='First Class';
+    ELSEIF m BETWEEN 825 AND 899 THEN
+        SET category='Higher Second Class';
+    ELSE
+        SET category='Fail';
+    END IF;
+
+    INSERT INTO Result VALUES(p_roll,nm,category);
+END$$
+
+DELIMITER ;
+
+
+INSERT INTO Stud_Marks VALUES
+(1,'Ashutosh',1100),
+(2,'Pranav',950),
+(3,'Abhay',870),
+(4,'Ajay',700);
+
+CALL proc_Grade(1);
+CALL proc_Grade(2);
+CALL proc_Grade(3);
+CALL proc_Grade(4);
+
+SELECT * FROM Result;
+
+6	Cursors: (All types: Implicit, Explicit, Cursor FOR Loop, Parameterized Cursor)
+Write a PL/SQL block of code using parameterized Cursor, that will merge the data available in the newly created table N_RollCall with the data available in the table O_RollCall. If the data in the first table already exist in the second table then that data should be skipped.
+
+CREATE DATABASE rollDB;
+USE rollDB;
+
+-- Old RollCall table
+CREATE TABLE O_RollCall(
+    roll INT PRIMARY KEY,
+    name VARCHAR(30)
+);
+
+-- New RollCall table
+CREATE TABLE N_RollCall(
+    roll INT PRIMARY KEY,
+    name VARCHAR(30)
+);
+
+INSERT INTO O_RollCall VALUES (1, 'Amit');
+INSERT INTO O_RollCall VALUES (2, 'Priya');
+
+INSERT INTO N_RollCall VALUES (2, 'Priya');  -- duplicate (should be skipped)
+INSERT INTO N_RollCall VALUES (3, 'Ravi');
+INSERT INTO N_RollCall VALUES (4, 'Akash');
+
+DELIMITER $$
+
+CREATE PROCEDURE merge_roll(p_roll_start INT)
+BEGIN
+   DECLARE v_roll INT;
+   DECLARE v_name VARCHAR(30);
+   DECLARE done INT DEFAULT 0;
+
+   -- parameterized cursor
+   DECLARE c1 CURSOR FOR 
+        SELECT roll,name FROM N_RollCall WHERE roll >= p_roll_start;
+
+   DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
+
+   OPEN c1;
+
+   read_loop: LOOP
+        FETCH c1 INTO v_roll, v_name;
+        IF done = 1 THEN
+            LEAVE read_loop;
+        END IF;
+
+        -- merge logic
+        IF NOT EXISTS (SELECT 1 FROM O_RollCall WHERE roll = v_roll) THEN
+            INSERT INTO O_RollCall VALUES(v_roll, v_name);
+        END IF;
+   END LOOP;
+
+   CLOSE c1;
+
+END$$
+DELIMITER ;
+
+CALL merge_roll(1);
+
+CALL merge_roll(1);
+
+
+
+7	Database Trigger (All Types: Row level and Statement level triggers, Before and After Triggers). Write a database trigger on Library table. The System should keep track of the records that are being updated or deleted. The old value of updated or deleted records should be added in Library_Audit table.
+
+sample tables (minimum)
+CREATE TABLE Library(
+    BookID INT PRIMARY KEY,
+    BookName VARCHAR(50),
+    Author VARCHAR(50)
+);
+
+CREATE TABLE Library_Audit(
+    BookID INT,
+    BookName VARCHAR(50), 
+    Author VARCHAR(50),
+    action_type VARCHAR(10),
+    action_time DATETIME
+);
+Trigger for UPDATE
+DELIMITER $$
+
+CREATE TRIGGER lib_update_audit
+AFTER UPDATE ON Library
+FOR EACH ROW
+BEGIN
+    INSERT INTO Library_Audit
+    VALUES(OLD.BookID, OLD.BookName, OLD.Author, 'UPDATE', NOW());
+END$$
+
+DELIMITER ;
+Trigger for DELETE
+DELIMITER $$
+
+CREATE TRIGGER lib_delete_audit
+AFTER DELETE ON Library
+FOR EACH ROW
+BEGIN
+    INSERT INTO Library_Audit
+    VALUES(OLD.BookID, OLD.BookName, OLD.Author, 'DELETE', NOW());
+END$$
+
+DELIMITER ;
+test
+INSERT INTO Library VALUES (1,'DBMS','Korth');
+UPDATE Library SET Author='Navathe' WHERE BookID=1;
+DELETE FROM Library WHERE BookID=1;
+
+SELECT * FROM Library_Audit;
+
+
+
+8	Database Connectivity: 
+Write a program to implement MySQL/Oracle database connectivity with any front end language to implement Database navigation operations (add, delete, edit etc.)
+
+
+CREATE DATABASE collegeDB;
+USE collegeDB;
+
+CREATE TABLE Students (
+    StudID INT PRIMARY KEY,
+    Name VARCHAR(50),
+    Age INT,
+    CGPA FLOAT
+);
+
+
+import mysql.connector
+
+# DB CONNECTION
+con = mysql.connector.connect(
+    host="localhost",
+    user="root",
+    password="root",
+    database="collegeDB"
+)
+
+cursor = con.cursor()
+
+def add_student():
+    studid = int(input("Enter Student ID: "))
+    name = input("Enter Name: ")
+    age = int(input("Enter Age: "))
+    cgpa = float(input("Enter CGPA: "))
+
+    query = "INSERT INTO Students(StudID, Name, Age, CGPA) VALUES(%s, %s, %s, %s)"
+    cursor.execute(query, (studid, name, age, cgpa))
+    con.commit()
+    print("Student added.\n")
+
+def view_students():
+    cursor.execute("SELECT * FROM Students")
+    for row in cursor.fetchall():
+        print(row)
+    print()
+
+def update_student():
+    sid = int(input("Student ID to edit: "))
+    newcgpa = float(input("Enter new CGPA: "))
+    query = "UPDATE Students SET CGPA=%s WHERE StudID=%s"
+    cursor.execute(query, (newcgpa, sid))
+    con.commit()
+    print("Updated.\n")
+
+def delete_student():
+    sid = int(input("Student ID to delete: "))
+    query = "DELETE FROM Students WHERE StudID=%s"
+    cursor.execute(query, (sid,))
+    con.commit()
+    print("Deleted.\n")
+
+while True:
+    print("\n1. Add")
+    print("2. View")
+    print("3. Edit")
+    print("4. Delete")
+    print("5. Exit")
+
+    ch = int(input("Enter choice: "))
+
+    if ch == 1:
+        add_student()
+    elif ch == 2:
+        view_students()
+    elif ch == 3:
+        update_student()
+    elif ch == 4:
+        delete_student()
+    elif ch == 5:
+        break
+    else:
+        print("Invalid Choice")
+
+
+
+
+
+
+9	MongoDB Queries:  Design and Develop MongoDB Queries using CRUD operations. (Use CRUD operations, SAVE method, logical operators etc.).
+
+use collegeDB
+
+// CREATE
+db.students.insertMany([
+  { name:"Ashu", branch:"CE", cgpa:9.1, year:3 },
+  { name:"Pranavi", branch:"IT", cgpa:8.7, year:2 },
+  { name:"Abhay", branch:"CE", cgpa:7.9, year:3 },
+  { name:"Navneet", branch:"ENTC", cgpa:9.3, year:4 }
+])
+
+db.students.insertOne({ name:"Karan", branch:"MECH", cgpa:7.5, year:1 })
+
+// READ
+db.students.find()
+db.students.find({ branch:"CE" })
+db.students.find({ cgpa:{ $gt:8.5 } })
+db.students.find({ cgpa:{ $gte:8, $lte:9 } })         // between range
+db.students.find({ branch:{ $in:["CE","IT"] } })      // IN operator
+
+// UPDATE
+db.students.updateOne({ name:"Abhay" }, { $set:{ cgpa:8.3 } })
+db.students.updateMany({ branch:"CE" }, { $inc:{ cgpa:0.1 } })  // increment all CE cgpa
+
+// SAVE alternative using upsert
+db.students.updateOne(
+  { name:"Raj" },
+  { $set:{ branch:"CE", cgpa:8.2, year:1 } },
+  { upsert:true }
+)
+
+// DELETE
+db.students.deleteOne({ name:"Raj" })
+db.students.deleteMany({ cgpa:{ $lt:7.8 } })
+
+// LOGICAL OPERATORS
+db.students.find({ $and:[ {branch:"CE"}, {cgpa:{ $gt:8.5 }} ] })
+db.students.find({ $or:[ {branch:"CE"}, {branch:"IT"} ] })
+db.students.find({ cgpa:{ $not:{ $gt:9.0 } } })
+
+// SORTING
+db.students.find().sort({ cgpa:-1 })   // highest to lowest
+
+// LIMIT
+db.students.find().limit(3)
+
+// PROJECTION
+db.students.find({}, { name:1, cgpa:1, _id:0 }) // show only name, cgpa
+
+// COUNT
+db.students.countDocuments({ branch:"CE" })
+
+
+10	MongoDB - Aggregation and Indexing: Design and Develop MongoDB Queries using aggregation and indexing with suitable example using MongoDB.
+
+
+Example 1: calculate average cgpa per branch
+db.students.aggregate([
+  { $group: { _id:"$branch", avgCGPA:{ $avg:"$cgpa" } } }
+])
+Example 2: count students per branch
+db.students.aggregate([
+  { $group: { _id:"$branch", total:{ $sum:1 } } }
+])
+
+Example 1: Index on CGPA (we already used)
+db.students.createIndex({ cgpa:1 })
+Now queries like this become faster:
+db.students.find({ cgpa:{ $gt:8.5 } }).sort({ cgpa:1 })
+Example 2: Compound Index (multi-field index)
+db.students.createIndex({ branch:1, cgpa:-1 })
+Now this type of query becomes faster:
+db.students.find({ branch:"CE" }).sort({ cgpa:-1 })
+
+
+11	MongoDB - Map reduces operations: Implement Map reduces operation with suitable example using MongoDB.
+
+Map Function
+var mapFunction = function() {
+  emit(this.branch, 1);
+};
+Meaning: for every student → send branch as key and 1 as value.
+Reduce Function
+var reduceFunction = function(branch, values) {
+  return Array.sum(values);
+};
+Meaning: for each branch → add all values.
+Run MapReduce
+db.students.mapReduce(
+  mapFunction,
+  reduceFunction,
+  { out: "branchCount" }
+)
+View Output
+db.branchCount.find()
+example output:
+{ "_id" : "CE", "value" : 2 }
+{ "_id" : "IT", "value" : 1 }
+{ "_id" : "ENTC", "value" : 1 }
+
+
+12	Database Connectivity: Write a program to implement MongoDB database connectivity with any front end language to implement Database navigation operations (add, delete, edit etc.)
+
+
+from pymongo import MongoClient
+
+client = MongoClient("mongodb://localhost:27017/")
+db = client["collegeDB"]
+collection = db["students"]
+
+def add_student():
+    name = input("Enter Name: ")
+    branch = input("Enter Branch: ")
+    cgpa = float(input("Enter CGPA: "))
+    year = int(input("Enter Year: "))
+    collection.insert_one({ "name":name, "branch":branch, "cgpa":cgpa, "year":year })
+    print("Student Added Successfully\n")
+
+def view_students():
+    for s in collection.find():
+        print(s)
+    print()
+
+def update_student():
+    name = input("Enter Name to Update CGPA: ")
+    new_cgpa = float(input("Enter new CGPA: "))
+    collection.update_one({ "name":name }, { "$set":{ "cgpa":new_cgpa } })
+    print("Record Updated\n")
+
+def delete_student():
+    name = input("Enter Name to Delete: ")
+    collection.delete_one({ "name":name })
+    print("Record Deleted\n")
+
+while True:
+    print("=== MongoDB Menu ===")
+    print("1. Add Student")
+    print("2. View Students")
+    print("3. Update Student CGPA")
+    print("4. Delete Student")
+    print("5. Exit")
+
+    choice = input("Enter Choice: ")
+
+    if choice == "1":
+        add_student()
+    elif choice == "2":
+        view_students()
+    elif choice == "3":
+        update_student()
+    elif choice == "4":
+        delete_student()
+    elif choice == "5":
+        print("Exiting...")
+        break
+    else:
+        print("Invalid Choice\n")
